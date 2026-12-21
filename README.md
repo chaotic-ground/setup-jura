@@ -3,6 +3,7 @@
 A GitHub Action that installs [Jura](https://github.com/chaotic-ground/jura), the dependency manager
 for [Amber](https://amber-lang.com), and puts `jura` on the `PATH`.
 It runs on Linux and macOS runners, x86_64 and arm64.
+The steps are an Amber script, `src/setup.ab`, run by [amber-script-action](https://github.com/lens0021/amber-script-action).
 
 ## Usage
 

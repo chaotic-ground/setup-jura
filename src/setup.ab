@@ -1,0 +1,73 @@
+import { env_var_get } from "std/env"
+import { file_exists, dir_exists, file_read, file_append, dir_create } from "std/fs"
+import { split_lines, starts_with, slice, trim } from "std/text"
+
+fun input(name: Text): Text {
+    return trust env_var_get(name)
+}
+
+fun without_v(version: Text): Text {
+    if starts_with(version, "v") {
+        return slice(version, 1)
+    }
+    return version
+}
+
+/// Returns the version asked for, else the `jura` line of `.tool-versions` in `dir`, else latest.
+fun wanted_version(dir: Text): Text? {
+    let version = without_v(input("SETUP_JURA_VERSION"))
+    if version == "" and file_exists("{dir}/.tool-versions") {
+        for line in split_lines(file_read("{dir}/.tool-versions")?) {
+            if starts_with(line, "jura ") {
+                version = trim(slice(line, 5))
+            }
+        }
+    }
+    if version == "" or version == "latest" {
+        version = without_v($ gh api repos/chaotic-ground/jura/releases/latest --jq .tag_name $?)
+    }
+    return version
+}
+
+/// Names the release archive for this runner's system and architecture.
+fun target(): Text? {
+    const platform = input("RUNNER_OS") + "/" + input("RUNNER_ARCH")
+    if {
+        platform == "Linux/X64" {
+            return "x86_64-unknown-linux-gnu"
+        }
+        platform == "Linux/ARM64" {
+            return "aarch64-unknown-linux-gnu"
+        }
+        platform == "macOS/X64" {
+            return "x86_64-apple-darwin"
+        }
+        platform == "macOS/ARM64" {
+            return "aarch64-apple-darwin"
+        }
+        else {
+            echo("::error::Jura has no release for {platform}")
+            fail 1
+        }
+    }
+}
+
+/// Installs Jura into the runner's tool cache, puts it on the PATH and, if asked, installs packages.
+pub fun setup(): Null? {
+    const dir = input("SETUP_JURA_WORKING_DIRECTORY")
+    const version = wanted_version(dir)?
+    const bin = input("RUNNER_TOOL_CACHE") + "/jura/{version}/" + target()?
+    if not file_exists("{bin}/jura") {
+        if not dir_exists(bin) {
+            dir_create(bin)?
+        }
+        const url = "https://github.com/chaotic-ground/jura/releases/download/v{version}/jura-{target()?}.tar.gz"
+        $ curl -sSfL --retry 3 "{url}" | tar xz -C "{bin}" $?
+    }
+    file_append(input("GITHUB_PATH"), "{bin}")?
+    file_append(input("AMBER_SCRIPT_OUTPUT"), "version={version}")?
+    $ "{bin}/jura" --version $?
+    if input("SETUP_JURA_INSTALL") == "true" {
+        $ cd "{dir}" && "{bin}/jura" install --locked $?
+    }
+}
