@@ -1,0 +1,73 @@
+---
+name: Setup Jura
+description: Install Jura, the dependency manager for Amber, and optionally the project's packages.
+author: chaotic-ground
+branding:
+  icon: package
+  color: green
+
+inputs:
+  jura-version:
+    description: >-
+      Version to install, such as `0.1.1`, or `latest`. Empty reads the `jura` line of
+      `.tool-versions` in `working-directory`, else installs the latest release.
+    required: false
+    default: ""
+  install:
+    description: Run `jura install --locked` in `working-directory` after installing Jura.
+    required: false
+    default: "false"
+  working-directory:
+    description: The project directory, where `.tool-versions` and `Jura.toml` are looked up.
+    required: false
+    default: .
+  github-token:
+    description: Token for looking up the latest release.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  jura-version:
+    description: The version installed, without the leading `v`.
+    value: ${{ steps.setup.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        WANTED: ${{ inputs.jura-version }}
+      # Putting jura on the PATH is what the action is for.
+      run: |  # zizmor: ignore[github-env]
+        version="${WANTED#v}"
+        if [ -z "$version" ] && [ -f .tool-versions ]; then
+          version="$(awk '$1 == "jura" { print $2 }' .tool-versions)"
+        fi
+        if [ -z "$version" ] || [ "$version" = latest ]; then
+          version="$(gh api repos/chaotic-ground/jura/releases/latest --jq .tag_name)"
+          version="${version#v}"
+        fi
+        case "$RUNNER_OS/$RUNNER_ARCH" in
+          Linux/X64) target=x86_64-unknown-linux-gnu ;;
+          Linux/ARM64) target=aarch64-unknown-linux-gnu ;;
+          macOS/X64) target=x86_64-apple-darwin ;;
+          macOS/ARM64) target=aarch64-apple-darwin ;;
+          *) echo "::error::Jura has no release for $RUNNER_OS/$RUNNER_ARCH" && exit 1 ;;
+        esac
+        dir="$RUNNER_TOOL_CACHE/jura/$version/$target"
+        if [ ! -x "$dir/jura" ]; then
+          mkdir -p "$dir"
+          url="https://github.com/chaotic-ground/jura/releases/download/v$version/jura-$target.tar.gz"
+          curl -sSfL --retry 3 "$url" | tar xz -C "$dir"
+        fi
+        echo "$dir" >> "$GITHUB_PATH"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        "$dir/jura" --version
+
+    - if: inputs.install == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: jura install --locked

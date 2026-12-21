@@ -1,0 +1,8 @@
+# Written by Jura; do not edit by hand.
+version = 1
+
+[[package]]
+name = "github.com/chaotic-ground/amber-json-escape"
+rev = "dc8dd504e930bb41f563a59430d58927b63d4cf6"
+requested = "main"
+checksum = "sha256:ec98493d5a1b09dfe1372adad69e46dbd67c9aae23a95beec6cb2017a0f0dda1"

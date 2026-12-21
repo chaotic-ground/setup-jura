@@ -1,0 +1,63 @@
+---
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+# Cancel superseded runs; pushes to main are left to finish, keeping a result per merged commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  latest:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - id: jura
+        uses: ./
+      - env:
+          VERSION: ${{ steps.jura.outputs.jura-version }}
+        run: jura --version | grep -Fx "jura $VERSION"
+
+  # tests/project pins 0.1.0 in .tool-versions; the input wins over it.
+  pinned:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          working-directory: tests/project
+      - run: jura --version | grep -Fx "jura 0.1.0"
+      - uses: ./
+        with:
+          jura-version: v0.1.1
+      - run: jura --version | grep -Fx "jura 0.1.1"
+
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          jura-version: latest
+          install: "true"
+          working-directory: tests/project
+      - run: test -f tests/project/github.com/chaotic-ground/amber-json-escape/escape.ab

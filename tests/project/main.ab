@@ -1,0 +1,5 @@
+import { json_string } from "github.com/chaotic-ground/amber-json-escape/escape.ab"
+
+main {
+    echo(json_string("ok"))
+}
