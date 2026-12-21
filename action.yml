@@ -29,45 +29,25 @@ inputs:
 outputs:
   jura-version:
     description: The version installed, without the leading `v`.
-    value: ${{ steps.setup.outputs.version }}
+    value: ${{ fromJSON(steps.setup.outputs.script_outputs).version }}
 
 runs:
   using: composite
   steps:
+    # The logic is src/setup.ab. Not cached: the cache key is the script text, which stays the same
+    # when src/setup.ab changes.
     - id: setup
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
+      uses: lens0021/amber-script-action@1dc8818d66d1056338568b9207a02175b2d9212f  # v2.3.0
       env:
         GH_TOKEN: ${{ inputs.github-token }}
-        WANTED: ${{ inputs.jura-version }}
-      # Putting jura on the PATH is what the action is for.
-      run: |  # zizmor: ignore[github-env]
-        version="${WANTED#v}"
-        if [ -z "$version" ] && [ -f .tool-versions ]; then
-          version="$(awk '$1 == "jura" { print $2 }' .tool-versions)"
-        fi
-        if [ -z "$version" ] || [ "$version" = latest ]; then
-          version="$(gh api repos/chaotic-ground/jura/releases/latest --jq .tag_name)"
-          version="${version#v}"
-        fi
-        case "$RUNNER_OS/$RUNNER_ARCH" in
-          Linux/X64) target=x86_64-unknown-linux-gnu ;;
-          Linux/ARM64) target=aarch64-unknown-linux-gnu ;;
-          macOS/X64) target=x86_64-apple-darwin ;;
-          macOS/ARM64) target=aarch64-apple-darwin ;;
-          *) echo "::error::Jura has no release for $RUNNER_OS/$RUNNER_ARCH" && exit 1 ;;
-        esac
-        dir="$RUNNER_TOOL_CACHE/jura/$version/$target"
-        if [ ! -x "$dir/jura" ]; then
-          mkdir -p "$dir"
-          url="https://github.com/chaotic-ground/jura/releases/download/v$version/jura-$target.tar.gz"
-          curl -sSfL --retry 3 "$url" | tar xz -C "$dir"
-        fi
-        echo "$dir" >> "$GITHUB_PATH"
-        echo "version=$version" >> "$GITHUB_OUTPUT"
-        "$dir/jura" --version
-
-    - if: inputs.install == 'true'
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
-      run: jura install --locked
+        SETUP_JURA_INSTALL: ${{ inputs.install }}
+        SETUP_JURA_VERSION: ${{ inputs.jura-version }}
+        SETUP_JURA_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      with:
+        amber-version: 0.6.0-alpha
+        enable-cache: false
+        script: |
+          import { setup } from "${{ github.action_path }}/src/setup.ab"
+          setup() failed {
+              exit(status())
+          }
