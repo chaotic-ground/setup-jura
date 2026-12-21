@@ -27,10 +27,6 @@ import {
   to = module.repo.github_repository.this
 }
 import {
-  id = "setup-jura:30124335"
-  to = module.repo.github_repository_ruleset.default
-}
-import {
   for_each = var.github_actions ? {} : { alerts = 0 }
   id       = "setup-jura"
   to       = module.repo.github_repository_vulnerability_alerts.this[each.value]
