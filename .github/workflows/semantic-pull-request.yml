@@ -72,3 +72,4 @@ jobs:
             .??*
             pyproject.toml
             uv.lock
+            tests/*

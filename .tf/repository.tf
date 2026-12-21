@@ -2,9 +2,14 @@ module "repo" {
   source = "git::https://github.com/chaotic-ground/terraform-github-chaotic-repository?ref=v1.0.0"
 
   name        = "setup-jura"
-  description = ""
+  description = "GitHub Action that installs Jura, the dependency manager for Amber"
   required_checks = [
     "actionlint",
+    "install",
+    "latest (macos-latest)",
+    "latest (ubuntu-24.04-arm)",
+    "latest (ubuntu-latest)",
+    "pinned",
     "no-long-comments",
     "repository-only",
     "rumdl",

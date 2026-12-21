@@ -11,3 +11,7 @@
 
 # uv
 /.venv/
+
+# Jura's packages and links in the test project.
+/tests/project/.jurassic_park/
+/tests/project/github.com
