@@ -40,7 +40,8 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         WANTED: ${{ inputs.jura-version }}
-      run: |
+      # Putting jura on the PATH is what the action is for.
+      run: |  # zizmor: ignore[github-env]
         version="${WANTED#v}"
         if [ -z "$version" ] && [ -f .tool-versions ]; then
           version="$(awk '$1 == "jura" { print $2 }' .tool-versions)"
