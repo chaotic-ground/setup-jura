@@ -29,7 +29,8 @@ inputs:
 outputs:
   jura-version:
     description: The version installed, without the leading `v`.
-    value: ${{ fromJSON(steps.setup.outputs.script_outputs).version }}
+    # Empty in post-job steps, where fromJSON('') would fail the job.
+    value: ${{ steps.setup.outputs.script_outputs && fromJSON(steps.setup.outputs.script_outputs).version || '' }}
 
 runs:
   using: composite
