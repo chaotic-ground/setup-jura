@@ -1,5 +1,5 @@
 module "repo" {
-  source = "git::https://github.com/chaotic-ground/terraform-github-chaotic-repository?ref=v1.0.0"
+  source = "git::https://github.com/chaotic-ground/terraform-github-chaotic-repository?ref=v1.0.1"
 
   name        = "setup-jura"
   description = "GitHub Action that installs Jura, the dependency manager for Amber"
@@ -30,4 +30,8 @@ import {
   for_each = var.github_actions ? {} : { alerts = 0 }
   id       = "setup-jura"
   to       = module.repo.github_repository_vulnerability_alerts.this[each.value]
+}
+import {
+  id = "setup-jura:30170526"
+  to = module.repo.github_repository_ruleset.default
 }
